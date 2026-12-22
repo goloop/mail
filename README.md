@@ -14,6 +14,14 @@ go get github.com/goloop/mail
 
 ## Rendering a message
 
+Use `FailureNotice.Bytes` to render a permanent failure for one recipient.
+Provide the original sender in `ReturnTo`, the failed address in `Recipient`
+and an enhanced status like `5.1.1`. Only notify trusted senders, with a
+null SMTP reverse path. The report includes the optional `OriginalID`,
+without the original body. International addresses use RFC 6533.
+`NewSMTP` returns `ErrSMTPUTF8Required` before authentication if the server
+lacks SMTPUTF8 and an address or header needs it.
+
 For SMTP TLS reporting, use `msg.TLSReportBytes(policy, submitter)` with a
 plain text explanation and one JSON or gzip TLS report. It sets both
 report domain headers and the multipart/report type. Sign the result.

@@ -1,11 +1,13 @@
 package mail
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"fmt"
 	"net"
 	"net/smtp"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -84,7 +86,8 @@ func (s *smtpSender) Send(ctx context.Context, msg Message) error {
 		return err
 	}
 
-	client, err := s.dial(ctx)
+	needUTF8 := slices.ContainsFunc(recipients, containsUTF8) || bytes.IndexFunc(raw, func(r rune) bool { return r >= 128 }) >= 0
+	client, err := s.dial(ctx, needUTF8)
 	if err != nil {
 		return err
 	}
@@ -151,7 +154,7 @@ func bccSet(msg Message) map[string]bool {
 }
 
 // dial opens an SMTP client, applying the TLS mode, deadline and auth.
-func (s *smtpSender) dial(ctx context.Context) (*smtp.Client, error) {
+func (s *smtpSender) dial(ctx context.Context, needUTF8 bool) (*smtp.Client, error) {
 	// Never send credentials in cleartext by default. AUTH PLAIN over an
 	// unencrypted connection exposes the password, so refuse it unless the
 	// caller has explicitly opted in for local testing.
@@ -195,6 +198,12 @@ func (s *smtpSender) dial(ctx context.Context) (*smtp.Client, error) {
 		}
 	}
 
+	if needUTF8 {
+		if ok, _ := client.Extension("SMTPUTF8"); !ok {
+			_ = client.Close()
+			return nil, ErrSMTPUTF8Required
+		}
+	}
 	if s.cfg.Username != "" {
 		auth := smtp.PlainAuth("", s.cfg.Username, s.cfg.Password, s.cfg.Host)
 		if err := client.Auth(auth); err != nil {

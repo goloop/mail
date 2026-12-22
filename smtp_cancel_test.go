@@ -25,7 +25,7 @@ func TestCancelSMTPGreeting(t *testing.T) {
 	sender := smtpSender{cfg: SMTPConfig{Host: "127.0.0.1", Port: listener.Addr().(*net.TCPAddr).Port, TLS: TLSNone, Timeout: 10 * time.Second}}
 	done := make(chan error, 1)
 	go func() {
-		c, err := sender.dial(ctx)
+		c, err := sender.dial(ctx, false)
 		if c != nil {
 			c.Close()
 		}

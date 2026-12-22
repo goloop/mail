@@ -13,6 +13,9 @@ var (
 	// ErrEmptyAddress is returned when an Address has an empty email.
 	ErrEmptyAddress = errors.New("mail: empty email address")
 
+	// ErrSMTPUTF8Required means the server cannot accept international mail.
+	ErrSMTPUTF8Required = errors.New("mail: server lacks SMTPUTF8")
+
 	// ErrInsecureAuth is returned when SMTP credentials would be sent over an
 	// unencrypted connection (TLSNone) without AllowInsecureAuth set.
 	ErrInsecureAuth = errors.New(

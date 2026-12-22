@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Render RFC 3464 and RFC 6533 failure notifications for one recipient.
+- Preserve international reply identifiers. Check SMTPUTF8 before authentication.
+
 - Add `Message.TLSReportBytes` for RFC 8460 report delivery.
 - Add `Message.Bytes` for signing and persisting complete messages.
 

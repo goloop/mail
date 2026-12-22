@@ -48,22 +48,27 @@ func (m Message) TLSReportBytes(policy, submitter string) ([]byte, error) {
 		len(m.Attachments[0].Data) == 0 {
 		return nil, fmt.Errorf("mail: invalid TLS report body")
 	}
-	for _, name := range []string{policy, submitter} {
-		if name == "" || len(name) > 253 {
-			return nil, fmt.Errorf("mail: invalid report domain")
+	if !validReportHost(policy) || !validReportHost(submitter) {
+		return nil, fmt.Errorf("mail: invalid report domain")
+	}
+	return m.buildReport(policy, submitter)
+}
+
+func validReportHost(name string) bool {
+	if name == "" || len(name) > 253 {
+		return false
+	}
+	for _, label := range strings.Split(name, ".") {
+		if len(label) < 1 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
 		}
-		for _, label := range strings.Split(name, ".") {
-			if len(label) < 1 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
-				return nil, fmt.Errorf("mail: invalid report label")
-			}
-			for _, c := range label {
-				if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
-					return nil, fmt.Errorf("mail: invalid report label")
-				}
+		for _, c := range label {
+			if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+				return false
 			}
 		}
 	}
-	return m.buildReport(policy, submitter)
+	return true
 }
 
 func (m Message) buildReport(policy, submitter string) ([]byte, error) {
@@ -116,12 +121,17 @@ func (m Message) buildReport(policy, submitter string) ([]byte, error) {
 
 	// Custom headers must not clobber structural or envelope headers, carry an
 	// invalid key, or inject extra headers via CR/LF in the value. Non-ASCII
-	// values are RFC 2047 encoded, like the subject and display names.
+	// unstructured values use RFC 2047 encoding. Message identifiers
+	// retain their wire form, including RFC 6532 UTF-8.
 	for k, v := range m.Headers {
 		if isReservedHeader(k) || !validHeaderKey(k) {
 			continue
 		}
-		h.Set(k, mime.QEncoding.Encode("utf-8", sanitizeHeaderValue(v)))
+		value := sanitizeHeaderValue(v)
+		if !strings.EqualFold(k, "In-Reply-To") && !strings.EqualFold(k, "References") {
+			value = mime.QEncoding.Encode("utf-8", value)
+		}
+		h.Set(k, value)
 	}
 
 	if policy != "" {
