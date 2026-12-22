@@ -12,6 +12,12 @@ standard library only.
 go get github.com/goloop/mail
 ```
 
+## Rendering a message
+
+Use `raw, err := msg.Bytes()` to obtain RFC 5322/MIME bytes for signing
+or storage. Set From and at least one recipient. Keep Bcc in the envelope.
+Each call creates a new Message-ID, so store the result once for retries.
+
 ## Quick start
 
 ```go

@@ -77,3 +77,21 @@ func (m Message) recipients() []string {
 	}
 	return out
 }
+
+// Bytes renders one RFC 5322/MIME message for signing or storage. It requires
+// an explicit From address and at least one recipient. Bcc recipients belong
+// to the transport envelope and are omitted from the output. Each invocation
+// creates a new Message-ID. Reuse the returned bytes for delivery retries.
+func (m Message) Bytes() ([]byte, error) {
+	if m.From.Email == "" {
+		return nil, ErrEmptyAddress
+	}
+	data, err := m.build()
+	if err != nil {
+		return nil, err
+	}
+	if len(data) < 2 || data[len(data)-2] != '\r' || data[len(data)-1] != '\n' {
+		data = append(data, '\r', '\n')
+	}
+	return data, nil
+}

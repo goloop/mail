@@ -13,6 +13,12 @@ reference; Ukrainian in [DOC.UK.md](DOC.UK.md).
 - [Context and timeouts](#context-and-timeouts)
 - [Scope](#scope)
 
+## Rendering a message
+
+Use `raw, err := msg.Bytes()` to obtain RFC 5322/MIME bytes for signing
+or storage. Set From and at least one recipient. Keep Bcc in the envelope.
+Each call creates a new Message-ID, so store the result once for retries.
+
 ## Addresses
 
 ```go
