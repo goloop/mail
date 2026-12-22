@@ -14,6 +14,10 @@ go get github.com/goloop/mail
 
 ## Rendering a message
 
+For SMTP TLS reporting, use `msg.TLSReportBytes(policy, submitter)` with a
+plain text explanation and one JSON or gzip TLS report. It sets both
+report domain headers and the multipart/report type. Sign the result.
+
 Use `raw, err := msg.Bytes()` to obtain RFC 5322/MIME bytes for signing
 or storage. Set From and at least one recipient. Keep Bcc in the envelope.
 Each call creates a new Message-ID, so store the result once for retries.

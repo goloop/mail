@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Add `Message.TLSReportBytes` for RFC 8460 report delivery.
 - Add `Message.Bytes` for signing and persisting complete messages.
 
 ## [1.0.0] - 2026-10-18

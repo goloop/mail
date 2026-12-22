@@ -32,6 +32,41 @@ const dateLayout = "Mon, 02 Jan 2006 15:04:05 -0700"
 // empty-recipient message an SMTP server would. The From address may be empty
 // here: a transport can fill a default before sending.
 func (m Message) build() ([]byte, error) {
+	return m.buildReport("", "")
+}
+
+// TLSReportBytes produces an RFC 8460 multipart/report for signing. Supply
+// the policy domain, contact domain, a plain text explanation and exactly
+// one application/tlsrpt+json or application/tlsrpt+gzip attachment.
+// Callers are responsible for validating its contents and signing the bytes.
+func (m Message) TLSReportBytes(policy, submitter string) ([]byte, error) {
+	if m.From.Email == "" {
+		return nil, ErrEmptyAddress
+	}
+	if m.Text == "" || m.HTML != "" || len(m.Attachments) != 1 ||
+		(m.Attachments[0].ContentType != "application/tlsrpt+json" && m.Attachments[0].ContentType != "application/tlsrpt+gzip") ||
+		len(m.Attachments[0].Data) == 0 {
+		return nil, fmt.Errorf("mail: invalid TLS report body")
+	}
+	for _, name := range []string{policy, submitter} {
+		if name == "" || len(name) > 253 {
+			return nil, fmt.Errorf("mail: invalid report domain")
+		}
+		for _, label := range strings.Split(name, ".") {
+			if len(label) < 1 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+				return nil, fmt.Errorf("mail: invalid report label")
+			}
+			for _, c := range label {
+				if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+					return nil, fmt.Errorf("mail: invalid report label")
+				}
+			}
+		}
+	}
+	return m.buildReport(policy, submitter)
+}
+
+func (m Message) buildReport(policy, submitter string) ([]byte, error) {
 	for _, grp := range [][]Address{{m.From}, m.To, m.Cc, m.Bcc, m.ReplyTo} {
 		for _, a := range grp {
 			if a.Email == "" {
@@ -89,6 +124,11 @@ func (m Message) build() ([]byte, error) {
 		h.Set(k, mime.QEncoding.Encode("utf-8", sanitizeHeaderValue(v)))
 	}
 
+	if policy != "" {
+		h.Set("TLS-Report-Submitter", submitter)
+		h.Set("TLS-Report-Domain", policy)
+		root.mediaType = "multipart/report; report-type=tlsrpt"
+	}
 	var buf bytes.Buffer
 	if err := render(&buf, root); err != nil {
 		return nil, err
