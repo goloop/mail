@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-29
+
+- `AllowInsecureAuth` now authenticates against any host over `TLSNone`. It used to work for localhost only and fail with "unencrypted connection" elsewhere.
+- The `Message-ID` uses the domain of the From address instead of the host name of the machine.
+
 ## [1.1.0] - 2026-12-23
 
 - Render RFC 3464 and RFC 6533 failure notifications for one recipient.

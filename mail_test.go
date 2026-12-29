@@ -615,3 +615,103 @@ func TestConvenienceConstructors(t *testing.T) {
 		t.Fatalf("build: %v", err)
 	}
 }
+
+// mockSMTPAuth accepts AUTH PLAIN on addr and reports the decoded credentials.
+func mockSMTPAuth(t *testing.T, addr string, credentials *string) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		t.Skipf("listen on %s: %v", addr, err)
+	}
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		defer ln.Close()
+		br := bufio.NewReader(conn)
+		writeLine := func(s string) { _, _ = conn.Write([]byte(s + "\r\n")) }
+		writeLine("220 mock ESMTP")
+		inData := false
+		for {
+			line, err := br.ReadString('\n')
+			if err != nil {
+				return
+			}
+			if inData {
+				if line == ".\r\n" {
+					inData = false
+					writeLine("250 OK")
+				}
+				continue
+			}
+			cmd := strings.TrimSpace(line)
+			switch upper := strings.ToUpper(cmd); {
+			case strings.HasPrefix(upper, "EHLO"):
+				writeLine("250-mock")
+				writeLine("250 AUTH PLAIN")
+			case strings.HasPrefix(upper, "AUTH PLAIN "):
+				raw, _ := base64.StdEncoding.DecodeString(cmd[len("AUTH PLAIN "):])
+				*credentials = strings.ReplaceAll(string(raw), "\x00", "|")
+				writeLine("235 OK")
+			case upper == "DATA":
+				inData = true
+				writeLine("354 go")
+			case upper == "QUIT":
+				writeLine("221 Bye")
+				return
+			default:
+				writeLine("250 OK")
+			}
+		}
+	}()
+	return ln.Addr().String()
+}
+
+// AllowInsecureAuth must work for a test server that is not localhost, such
+// as one in another container.
+func TestInsecureAuthBeyondLocalhost(t *testing.T) {
+	var credentials string
+	addr := mockSMTPAuth(t, "127.0.0.2:0", &credentials)
+	host, portStr, _ := net.SplitHostPort(addr)
+	port := 0
+	fmtSscan(portStr, &port)
+	s := NewSMTP(SMTPConfig{
+		Host: host, Port: port, From: Address{Email: "a@b.c"},
+		Username: "user", Password: "secret", TLS: TLSNone, Timeout: 2 * time.Second,
+		AllowInsecureAuth: true,
+	})
+	if err := s.Send(context.Background(), Message{To: []Address{{Email: "d@e.f"}}, Text: "hi"}); err != nil {
+		t.Fatalf("Send: %v", err)
+	}
+	if credentials != "|user|secret" {
+		t.Fatalf("credentials = %q", credentials)
+	}
+}
+
+func TestMessageIDDomain(t *testing.T) {
+	id := func(from string) string {
+		t.Helper()
+		raw, err := Message{From: Address{Email: from}, To: []Address{{Email: "d@e.f"}}, Text: "hi"}.build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return parseBuilt(t, raw).Header.Get("Message-Id")
+	}
+	if got := id("Ada@Example.COM"); !strings.HasSuffix(got, "@example.com>") {
+		t.Errorf("Message-Id = %q, want the sender domain", got)
+	}
+	// Without a sender, or with a domain that is not a plain host name, the
+	// identifier still has a valid right side.
+	for _, from := range []string{"", "ada@пошта.укр"} {
+		got := id(from)
+		at := strings.LastIndexByte(got, '@')
+		if at < 0 || !validReportHost(strings.TrimSuffix(got[at+1:], ">")) {
+			t.Errorf("Message-Id for %q = %q", from, got)
+		}
+	}
+	if a, b := id("a@b.c"), id("a@b.c"); a == b {
+		t.Error("Message-Id repeats")
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net"
 	"net/smtp"
@@ -138,6 +139,21 @@ func (s *smtpSender) Send(ctx context.Context, msg Message) error {
 	return nil
 }
 
+// insecurePlain is AUTH PLAIN without the transport check of the standard
+// mechanism. It is used only for TLSNone with AllowInsecureAuth.
+type insecurePlain struct{ username, password string }
+
+func (a insecurePlain) Start(*smtp.ServerInfo) (string, []byte, error) {
+	return "PLAIN", []byte("\x00" + a.username + "\x00" + a.password), nil
+}
+
+func (a insecurePlain) Next(_ []byte, more bool) ([]byte, error) {
+	if more {
+		return nil, errors.New("mail: unexpected server challenge")
+	}
+	return nil, nil
+}
+
 // bccSet returns the set of Bcc recipient emails, for masking their addresses
 // in errors so a blind recipient is not disclosed.
 func bccSet(msg Message) map[string]bool {
@@ -206,6 +222,12 @@ func (s *smtpSender) dial(ctx context.Context, needUTF8 bool) (*smtp.Client, err
 	}
 	if s.cfg.Username != "" {
 		auth := smtp.PlainAuth("", s.cfg.Username, s.cfg.Password, s.cfg.Host)
+		if s.cfg.TLS == TLSNone {
+			// The guard above has already required AllowInsecureAuth. The
+			// standard mechanism still refuses any host but localhost, which
+			// rules out a test server in another container.
+			auth = insecurePlain{s.cfg.Username, s.cfg.Password}
+		}
 		if err := client.Auth(auth); err != nil {
 			_ = client.Close()
 			return nil, err

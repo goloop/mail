@@ -112,7 +112,7 @@ func (m Message) buildReport(policy, submitter string) ([]byte, error) {
 		h.Set("Subject", mime.QEncoding.Encode("utf-8", sanitizeHeaderValue(m.Subject)))
 	}
 	h.Set("Date", time.Now().Format(dateLayout))
-	mid, err := messageID()
+	mid, err := messageID(m.From.Email)
 	if err != nil {
 		return nil, err
 	}
@@ -323,9 +323,14 @@ func validHeaderKey(k string) bool {
 	return true
 }
 
+var (
+	lineBreaks    = strings.NewReplacer("\r", "", "\n", "")
+	filenameChars = strings.NewReplacer("\r", "", "\n", "", `"`, "", "\\", "", "/", "_")
+)
+
 // sanitizeHeaderValue strips CR and LF to prevent header injection.
 func sanitizeHeaderValue(v string) string {
-	return strings.NewReplacer("\r", "", "\n", "").Replace(v)
+	return lineBreaks.Replace(v)
 }
 
 // isReservedHeader reports whether a custom header would collide with a
@@ -379,7 +384,7 @@ const maxFilenameBytes = 200
 // sanitizeFilename removes characters that could break a header line and bounds
 // the length, preserving a short extension.
 func sanitizeFilename(name string) string {
-	name = strings.NewReplacer("\r", "", "\n", "", `"`, "", "\\", "", "/", "_").Replace(name)
+	name = filenameChars.Replace(name)
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return "attachment"
@@ -417,14 +422,25 @@ func randomBoundary() (string, error) {
 
 // messageID returns a unique RFC 5322 Message-ID. It errors if the system
 // random source fails, so the ID is never silently deterministic.
-func messageID() (string, error) {
+//
+// The right side is the domain of the sender when it is a plain host name:
+// that is the name the message is accountable to, and it keeps the name of
+// the machine that built the message out of mail sent to other people. The
+// host name is the fallback for a message without a usable sender domain.
+func messageID(from string) (string, error) {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return "", fmt.Errorf("mail: message id: %w", err)
 	}
-	host, err := os.Hostname()
-	if err != nil || host == "" {
-		host = "localhost"
+	host := ""
+	if at := strings.LastIndexByte(from, '@'); at >= 0 && validReportHost(from[at+1:]) {
+		host = strings.ToLower(from[at+1:])
+	}
+	if host == "" {
+		var err error
+		if host, err = os.Hostname(); err != nil || !validReportHost(host) {
+			host = "localhost"
+		}
 	}
 	return fmt.Sprintf("<%s@%s>", hex.EncodeToString(b[:]), host), nil
 }

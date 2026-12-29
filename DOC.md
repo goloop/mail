@@ -80,7 +80,9 @@ The body is chosen from `Text`/`HTML`:
 Text parts are quoted-printable; attachments are base64 wrapped at 76 columns
 with a sanitized filename. The subject is RFC 2047 encoded when it contains
 non-ASCII characters. A random `Message-ID` and the current `Date` are always
-set (both change on every build).
+set (both change on every build). The right side of the `Message-ID` is the
+domain of the From address when it is a plain host name, and the host name of
+the machine otherwise.
 
 ## Senders
 
@@ -128,7 +130,8 @@ type SMTPConfig struct {
 with `TLSImplicit`/`TLSStartTLS` in production - never send credentials over
 `TLSNone` to a remote host. Credentials over `TLSNone` are refused with
 `ErrInsecureAuth` unless you set `AllowInsecureAuth`, which is intended only for
-local testing.
+local testing. With it set, AUTH PLAIN is sent to any host, including a test
+server in another container.
 
 The send sequence: validate sender/recipients, build the message, dial with the
 timeout, upgrade to TLS if configured, authenticate, then `MAIL`/`RCPT`/`DATA`

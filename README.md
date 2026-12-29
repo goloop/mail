@@ -95,6 +95,6 @@ surrounding application or its background job layer.
 
 MIT - see [LICENSE](LICENSE).
 
-## Release v1.1.0
+## Release v1.1.1
 
-Expose complete MIME bytes for signing and storage. Render SMTP TLS reports and delivery failure notifications.
+`AllowInsecureAuth` works for test servers beyond localhost, and the `Message-ID` carries the sender domain.
