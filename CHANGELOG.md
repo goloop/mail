@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-31
+
+- Add `Message.MessageID` to keep the same `Message-ID` when a retry builds the message again. An invalid value returns `ErrInvalidMessageID`. Without it the ID stays random.
+
 ## [1.1.1] - 2026-12-29
 
 - `AllowInsecureAuth` now authenticates against any host over `TLSNone`. It used to work for localhost only and fail with "unencrypted connection" elsewhere.

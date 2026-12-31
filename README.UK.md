@@ -68,8 +68,9 @@ mail.Send(ctx, sender, "user@example.com", "Привіт", "текст")
 - з `Attachments` -> `multipart/mixed`
 
 Адреси валідуються, display-імена кодуються за RFC 2047, текст -
-quoted-printable, вкладення - base64. Стабільні `Date`, `Message-ID` і
-`MIME-Version` додаються автоматично.
+quoted-printable, вкладення - base64. Поточний `Date`, `Message-ID` і
+`MIME-Version` додаються автоматично. Ідентифікатор випадковий, якщо не задати
+`MessageID`, який лишається незмінним під час повторних спроб.
 
 ## Транспорти
 

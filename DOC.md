@@ -29,7 +29,8 @@ report domain headers and the multipart/report type. Sign the result.
 
 Use `raw, err := msg.Bytes()` to obtain RFC 5322/MIME bytes for signing
 or storage. Set From and at least one recipient. Keep Bcc in the envelope.
-Each call creates a new Message-ID, so store the result once for retries.
+Each call creates a new Message-ID, so store the result once for retries,
+or set [`MessageID`](#messages) if the message is built again.
 
 ## Addresses
 
@@ -58,6 +59,7 @@ type Message struct {
 	HTML        string
 	Attachments []Attachment
 	Headers     map[string]string
+	MessageID   string
 }
 ```
 
@@ -65,6 +67,20 @@ type Message struct {
 Bcc, Reply-To, Subject, Date, Message-ID, MIME-Version, Content-*) cannot be
 overridden. `Bcc` recipients receive the message but do not appear in the
 headers.
+
+`MessageID` sets the `Message-ID`, written as `local@domain` without angle
+brackets. If a worker stops after the server accepts a message but before
+the result is saved, the retry sends it again. A stable ID lets the
+receiving side recognize the copy, although not every mailbox hides it.
+Derive the ID from the event that caused the message:
+
+```go
+msg.MessageID = fmt.Sprintf("welcome.%d@example.com", userID)
+```
+
+Use a different ID for every message a person should receive separately.
+The parts may contain ASCII letters, digits, dots and the symbols RFC 5322
+allows in an atom. Anything else returns `ErrInvalidMessageID`.
 
 ## MIME structure
 
@@ -79,8 +95,9 @@ The body is chosen from `Text`/`HTML`:
 
 Text parts are quoted-printable; attachments are base64 wrapped at 76 columns
 with a sanitized filename. The subject is RFC 2047 encoded when it contains
-non-ASCII characters. A random `Message-ID` and the current `Date` are always
-set (both change on every build). The right side of the `Message-ID` is the
+non-ASCII characters. The current `Date` and a
+`Message-ID` are always set. Both change on every build unless `MessageID` is
+given, which fixes the identifier. The right side of a random `Message-ID` is the
 domain of the From address when it is a plain host name, and the host name of
 the machine otherwise.
 

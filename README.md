@@ -66,8 +66,9 @@ Set `Text` and/or `HTML`:
 - with `Attachments` -> `multipart/mixed`
 
 Addresses are validated, display names are RFC 2047 encoded, text is
-quoted-printable and attachments are base64. A current `Date`, a random `Message-ID` and
-`MIME-Version` headers are added automatically.
+quoted-printable and attachments are base64. A current `Date`, a `Message-ID` and
+`MIME-Version` headers are added automatically. The ID is random unless you set
+`MessageID`, which keeps it the same across delivery retries.
 
 ## Transports
 

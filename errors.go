@@ -13,6 +13,10 @@ var (
 	// ErrEmptyAddress is returned when an Address has an empty email.
 	ErrEmptyAddress = errors.New("mail: empty email address")
 
+	// ErrInvalidMessageID is returned when Message.MessageID is not a plain
+	// "local@domain" identifier.
+	ErrInvalidMessageID = errors.New("mail: invalid message ID")
+
 	// ErrSMTPUTF8Required means the server cannot accept international mail.
 	ErrSMTPUTF8Required = errors.New("mail: server lacks SMTPUTF8")
 

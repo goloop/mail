@@ -112,9 +112,14 @@ func (m Message) buildReport(policy, submitter string) ([]byte, error) {
 		h.Set("Subject", mime.QEncoding.Encode("utf-8", sanitizeHeaderValue(m.Subject)))
 	}
 	h.Set("Date", time.Now().Format(dateLayout))
-	mid, err := messageID(m.From.Email)
-	if err != nil {
-		return nil, err
+	mid := "<" + m.MessageID + ">"
+	if m.MessageID == "" {
+		var err error
+		if mid, err = messageID(m.From.Email); err != nil {
+			return nil, err
+		}
+	} else if !validMessageID(m.MessageID) {
+		return nil, ErrInvalidMessageID
 	}
 	h.Set("Message-Id", mid)
 	h.Set("MIME-Version", "1.0")
@@ -418,6 +423,29 @@ func randomBoundary() (string, error) {
 		return "", fmt.Errorf("mail: random boundary: %w", err)
 	}
 	return "goloop-" + hex.EncodeToString(b[:]), nil
+}
+
+// validMessageID accepts the dot-atom form of an RFC 5322 msg-id without
+// the angle brackets. The bound keeps the header within one line.
+func validMessageID(id string) bool {
+	local, domain, ok := strings.Cut(id, "@")
+	if !ok || len(id) > 900 {
+		return false
+	}
+	for _, part := range []string{local, domain} {
+		for _, atom := range strings.Split(part, ".") {
+			if atom == "" {
+				return false
+			}
+			for _, c := range []byte(atom) {
+				if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' ||
+					strings.IndexByte("!#$%&'*+-/=?^_`{|}~", c) >= 0) {
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 
 // messageID returns a unique RFC 5322 Message-ID. It errors if the system

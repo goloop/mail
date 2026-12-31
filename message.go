@@ -21,6 +21,12 @@ type Message struct {
 	HTML        string
 	Attachments []Attachment
 	Headers     map[string]string // extra headers (structural headers win)
+
+	// MessageID sets the Message-ID, written as "local@domain" without
+	// angle brackets. Derive it from the event that caused the message to
+	// keep it the same when a retry builds the message again. An empty
+	// value selects a random one for every build.
+	MessageID string
 }
 
 // Text builds a plain-text message to one recipient. It covers the common
@@ -81,7 +87,8 @@ func (m Message) recipients() []string {
 // Bytes renders one RFC 5322/MIME message for signing or storage. It requires
 // an explicit From address and at least one recipient. Bcc recipients belong
 // to the transport envelope and are omitted from the output. Each invocation
-// creates a new Message-ID. Reuse the returned bytes for delivery retries.
+// creates a new Message-ID unless m.MessageID is set. Reuse the returned
+// bytes for delivery retries.
 func (m Message) Bytes() ([]byte, error) {
 	if m.From.Email == "" {
 		return nil, ErrEmptyAddress
