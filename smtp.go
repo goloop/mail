@@ -70,7 +70,7 @@ func NewSMTP(cfg SMTPConfig) Sender {
 }
 
 // Send builds and delivers the message to its recipients.
-func (s *smtpSender) Send(ctx context.Context, msg Message) error {
+func (s *smtpSender) Send(ctx context.Context, msg Message) (err error) {
 	if msg.From.Email == "" {
 		msg.From = s.cfg.From
 	}
@@ -86,6 +86,14 @@ func (s *smtpSender) Send(ctx context.Context, msg Message) error {
 	if err != nil {
 		return err
 	}
+
+	// A canceled context closes the connection, and the exchange then fails
+	// with a network error. Keep the reason in the chain.
+	defer func() {
+		if cause := ctx.Err(); err != nil && cause != nil && !errors.Is(err, cause) {
+			err = fmt.Errorf("%w: %w", err, cause)
+		}
+	}()
 
 	needUTF8 := slices.ContainsFunc(recipients, containsUTF8) || bytes.IndexFunc(raw, func(r rune) bool { return r >= 128 }) >= 0
 	client, err := s.dial(ctx, needUTF8)

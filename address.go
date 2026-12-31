@@ -21,13 +21,18 @@ func (a Address) String() string {
 
 // Validate reports whether the address has a non-empty, parseable email. It
 // rejects control characters outright so validation cannot be bypassed by
-// characters that formatting would silently drop.
+// characters that formatting would silently drop. An email with a space or an
+// angle bracket is rejected too: the address goes into the SMTP envelope as is,
+// where either one ends it and starts something else.
 func (a Address) Validate() error {
 	if strings.TrimSpace(a.Email) == "" {
 		return ErrEmptyAddress
 	}
 	if hasControl(a.Email) || hasControl(a.Name) {
 		return fmt.Errorf("mail: address %q contains control characters", a.Email)
+	}
+	if strings.ContainsAny(a.Email, "<> ") {
+		return fmt.Errorf("mail: address %q contains a space or an angle bracket", a.Email)
 	}
 	if _, err := mail.ParseAddress(a.String()); err != nil {
 		return err
